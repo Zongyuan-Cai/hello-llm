@@ -69,7 +69,7 @@ data/eng_Latn/train/004_00035.parquet
 
 ## 各数据集说明
 
-- **`fineweb`**：FineWeb 的 `sample/350BT`，英文网页文本，parquet 分片名为 `000_00000.parquet` 到 `016_00029.parquet`。
+- **`fineweb`**：FineWeb 的 `sample/350BT`，英文网页文本，parquet 分片名为 `000_00000.parquet` 到 `016_00029.parquet`。只从 `hf` 来源下载，不能换成 ModelScope 的副本：`swift/fineweb` 的同名 510 个分片是 FineWeb v1.3.0（2025-01-31）之前的版本，文档和顺序与 HF 一致，但每个分片多出约 310 到 445 行（199 个分片合计多 0.036%）。抽查第 0 片前 2 万行，多出来的 7 行全部来自 Torstar 旗下的域名（`thestar.com`、`thespec.com`、`mykawartha.com` 等），这些正是 FineWeb 在 v1.3.0 里因下架通知移除的内容。
 - **`fineweb-2`**：FineWeb2 的简体中文（`cmn_Hani`）train 划分，分片名形如 `000_00000.parquet`、`001_00025.parquet`，前缀是 Common Crawl 批次。
 - **`codeparrot-github-code-clean`**：CodeParrot 的 GitHub 代码数据集清洗版，32 种语言、约 1.15 亿个文件，每行一个文件，带 `language`、`license`、`size` 等列。数据来自 Google BigQuery 的 GitHub 快照，仓库最后更新时间在 2022 年前后，比 StarCoderData、The Stack 旧。许可证是混合的，只保留宽松许可证需要在预处理时按 `license` 列筛选。
 - **`finemath`**：FineMath 的 `finemath-3plus`，数学网页文本。
