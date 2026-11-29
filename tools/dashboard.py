@@ -2,15 +2,10 @@
 """Progress dashboard for the downloads started by tools/start_downloads.sh.
 
 Reads the _download_status.json that every download_dataset.py process publishes in its
-dataset directory and renders one HTML page (progress, speed, ETA, last log lines).
-
-  --static-out PATH   rewrite PATH every --interval seconds, so the page can be read as a
-                      plain file; the notebook's JupyterLab serves ~/work through its
-                      /files/ route. The page reloads itself with <meta refresh>.
-  --listen HOST:PORT  also serve the same page live at http://HOST:PORT/ (plus
-                      /status.json and /log/<dataset>) for use over an SSH port forward.
-
-At least one of the two is required.
+dataset directory and rewrites one HTML page (progress, speed, ETA, last log lines) at
+--out every --interval seconds. The notebook's JupyterLab serves its work directory, so
+with --out ~/work/dashboard.html the page is simply a file in the JupyterLab file browser
+(double-click dashboard.html); the page reloads itself with <meta refresh>.
 """
 
 from __future__ import annotations
@@ -20,9 +15,7 @@ import datetime as dt
 import html
 import json
 import os
-import threading
 import time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 HEAD = """<!doctype html>
@@ -154,58 +147,18 @@ def render(data_root, refresh):
     return HEAD.replace("__REFRESH__", str(refresh)).replace("__NOW__", now) + body + note + TAIL
 
 
-class Handler(BaseHTTPRequestHandler):
-    data_root = "."
-    refresh = 10
-
-    def do_GET(self):
-        path = self.path.split("?")[0]
-        if path in ("/", "/index.html"):
-            body, ctype = render(self.data_root, self.refresh).encode(), "text/html; charset=utf-8"
-        elif path == "/status.json":
-            body = json.dumps(load_statuses(self.data_root), ensure_ascii=False, indent=1).encode()
-            ctype = "application/json"
-        elif path.startswith("/log/"):
-            name = os.path.basename(path[5:])
-            body = ("\n".join(tail(os.path.join(self.data_root, "logs", name + ".log"), 200)) + "\n").encode()
-            ctype = "text/plain; charset=utf-8"
-        else:
-            self.send_error(404)
-            return
-        self.send_response(200)
-        self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
-        self.end_headers()
-        self.wfile.write(body)
-
-    def log_message(self, *args):  # keep the log quiet
-        pass
-
-
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--data-root", default="/opt/dpcvol/models/hello-llm-data")
-    ap.add_argument("--interval", type=int, default=10, help="seconds between page refreshes")
-    ap.add_argument("--static-out", default=None, help="HTML file to keep rewriting")
-    ap.add_argument("--listen", default=None, help="HOST:PORT to serve the page on")
+    ap.add_argument("--interval", type=int, default=10, help="seconds between rewrites of the page")
+    ap.add_argument("--out", required=True, help="HTML file to keep rewriting")
     args = ap.parse_args()
-    if not args.static_out and not args.listen:
-        ap.error("need --static-out and/or --listen")
-
-    if args.listen:
-        host, port = args.listen.rsplit(":", 1)
-        Handler.data_root, Handler.refresh = args.data_root, args.interval
-        server = ThreadingHTTPServer((host, int(port)), Handler)
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-
     while True:
-        if args.static_out:
-            page = render(args.data_root, args.interval)
-            tmp = args.static_out + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as f:
-                f.write(page)
-            os.replace(tmp, args.static_out)
+        page = render(args.data_root, args.interval)
+        tmp = args.out + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(page)
+        os.replace(tmp, args.out)   # readers never see a half-written page
         time.sleep(args.interval)
 
 

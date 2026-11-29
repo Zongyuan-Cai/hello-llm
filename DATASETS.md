@@ -77,10 +77,9 @@ data/eng_Latn/train/004_00035.parquet
 
 ## 查看进度
 
-看板由 `tools/dashboard.py` 生成，随 `tools/start_downloads.sh` 一起启动，每 10 秒刷新，显示每个数据集的进度、速度、预计剩余时间、状态和最近日志。校园网内两种打开方式：
+看板由 `tools/dashboard.py` 生成，随 `tools/start_downloads.sh` 一起启动：每 10 秒重写 Notebook 工作目录下的 `dashboard.html`（服务器上是 `/home/naie/work/dashboard.html`），显示每个数据集的进度、速度、预计剩余时间、状态和最近日志。
 
-1. **通过 Notebook 的 JupyterLab**：在 JupyterLab 的地址后面把 `lab` 换成 `files/dashboard.html`，或者在 JupyterLab 左侧文件列表里双击 `dashboard.html`。页面文件就是工作目录下的 `dashboard.html`。
-2. **通过 SSH 端口转发**：在自己的电脑上执行 `ssh -N -L 8181:127.0.0.1:8181 -p 31418 naie@10.65.183.50`，然后打开 `http://127.0.0.1:8181/`。这个地址还提供 `/status.json` 和 `/log/<名称>`。
+在校园网内打开：登录 ModelMate 平台，进入这个 Notebook 的 JupyterLab，在左侧文件列表里双击 `dashboard.html`。页面每 10 秒自动刷新。
 
 ## 中断与恢复
 
@@ -94,4 +93,3 @@ data/eng_Latn/train/004_00035.parquet
 - **`finepdfs-en` 的“10B tokens”是估计值**。8 个分片共 38.8 GB，实际 token 数取决于 tokenizer，预处理时按实测 token 数截取。
 - **写本文件时下载仍在进行**。每个数据集的最终状态以它目录里的 `_download_summary.json` 和 `MANIFEST.tsv` 为准：`state` 为 `finished_ok` 且 `MANIFEST.tsv` 里各行都是 `ok`，才算下载并校验完成。
 - **`hf` 来源的 sha256 取自镜像站转发的 HF 接口**，没有再和 huggingface.co 直连核对（服务器连不上）。
-- **通过 JupyterLab 的 `/files/dashboard.html` 打开看板这一条，没有在平台的登录环境下实际验证过**，因为服务器内直接访问 Jupyter 会被平台的租户校验拦下（403）。SSH 端口转发的方式已验证。

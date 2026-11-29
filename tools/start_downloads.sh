@@ -46,17 +46,15 @@ job finemath                       8 ms HuggingFaceTB/finemath         --include
 job finepdfs-zh                    4 ms HuggingFaceFW/finepdfs         --include data/cmn_Hani/train/
 job finepdfs-en                    4 ms HuggingFaceFW/finepdfs         --include data/eng_Latn/train/ --sample 8 --seed "$SEED"
 
-# Dashboard: rewrites ${DASHBOARD_HTML} every 10 s (the notebook's JupyterLab serves the
-# work directory at /files/dashboard.html) and serves the same page on 127.0.0.1:8181 for
-#   ssh -N -L 8181:127.0.0.1:8181 -p 31418 naie@10.65.183.50   ->   http://127.0.0.1:8181/
+# Dashboard: rewrites ${DASHBOARD_HTML} every 10 s; open it from the notebook's JupyterLab
+# file browser (double-click dashboard.html).
 DASHBOARD_HTML=${DASHBOARD_HTML:-/home/naie/work/dashboard.html}
 dash_pid="$DATA_ROOT/run/dashboard.pid"
 if [ -f "$dash_pid" ] && kill -0 "$(cat "$dash_pid")" 2>/dev/null; then
   echo "skip dashboard: already running"
 else
-  setsid nohup python3 "$REPO_DIR/tools/dashboard.py" --data-root "$DATA_ROOT" --interval 10 \
-      --static-out "$DASHBOARD_HTML" --listen 127.0.0.1:8181 \
+  setsid nohup python3 "$REPO_DIR/tools/dashboard.py" --data-root "$DATA_ROOT" --interval 10 --out "$DASHBOARD_HTML" \
       >> "$DATA_ROOT/logs/dashboard.log" 2>&1 < /dev/null &
   echo $! > "$dash_pid"
-  echo "started dashboard (pid $!) -> $DASHBOARD_HTML and http://127.0.0.1:8181/"
+  echo "started dashboard (pid $!) -> $DASHBOARD_HTML"
 fi
