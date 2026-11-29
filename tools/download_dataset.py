@@ -12,7 +12,9 @@ against the sha256 published in the dataset's file manifest. Two byte sources:
       the run aborts if any selected file differs.
 
 Files keep their repository paths. A file only gets its final name once its size
-matches; a separate pool then checks its sha256 and re-downloads on mismatch.
+matches; its sha256 is checked afterwards and the file is re-downloaded on mismatch.
+Verification only starts once the downloads are done: hashing competes with the
+downloads for the pod's CPU quota.
 Progress is published to _download_status.json in the destination directory for
 tools/dashboard.py. Re-running the script resumes unfinished files.
 
@@ -164,7 +166,9 @@ def curl(url, part):
 
 
 def sha256_of(path):
-    p = subprocess.run(["sha256sum", path], capture_output=True, text=True)
+    # nice 19: hashing must never slow the downloads. The pod has a 22-core CPU quota shared
+    # by all download connections, and re-verification after a restart is a large backlog.
+    p = subprocess.run(["nice", "-n", "19", "sha256sum", path], capture_output=True, text=True)
     return p.stdout.split()[0] if p.returncode == 0 and p.stdout else None
 
 
@@ -305,7 +309,12 @@ class Downloader:
                 it = pending.popleft()
                 it.state = DOWNLOADING
                 dl_busy[dl_pool.submit(self.download, it)] = it
-            while to_verify and len(vf_busy) < self.args.verify_workers:
+            # Hashing reads the files back from shared storage, and that work is charged to
+            # the pod's CPU quota (22 cores for every download connection too): even a few
+            # hashers cut the download speed noticeably. So nothing is verified until this
+            # job's own downloads are done, then the whole pool runs.
+            vf_limit = 0 if pending or dl_busy else self.args.verify_workers
+            while to_verify and len(vf_busy) < vf_limit:
                 it = to_verify.popleft()
                 it.state = VERIFYING
                 vf_busy[vf_pool.submit(self.verify, it)] = it
@@ -350,7 +359,7 @@ def main():
     ap.add_argument("--dest", required=True, help="local directory that will mirror the repo paths")
     ap.add_argument("--name", default=None, help="label used in status files (default: basename of --dest)")
     ap.add_argument("--workers", type=int, default=8, help="parallel downloads (= concurrent connections)")
-    ap.add_argument("--verify-workers", type=int, default=8, help="parallel sha256 checks")
+    ap.add_argument("--verify-workers", type=int, default=8, help="parallel sha256 checks, run after the downloads are done")
     ap.add_argument("--sample", type=int, default=0, help="take a random sample of N files instead of everything")
     ap.add_argument("--seed", type=int, default=0, help="seed for --sample; recorded in the manifest")
     ap.add_argument("--endpoint", default=os.environ.get("HF_ENDPOINT", "https://hf-mirror.com"),
